@@ -1,0 +1,6 @@
+{
+  "name": "ميزان برو - النظام المحاسبي والمخزني",
+  "description": "نظام محاسبي ومخزني متكامل لإدارة المبيعات والمشتريات والمخزون والقيود المحاسبية والتقارير المالية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
