@@ -206,7 +206,7 @@ export const PartnersView: React.FC<PartnersViewProps> = ({
     <>
       <TwoPaneLayout
         lang={lang}
-        listTitle={mode === 'customer' ? (lang === 'ar' ? 'قائمة العملاء' : 'Customers List') : (lang === 'ar' ? 'قائمة الموردين' : 'Suppliers List')}
+        listTitle={mode === 'customer' ? (lang === 'ar' ? 'العملاء' : 'Customers') : (lang === 'ar' ? 'الموردين' : 'Suppliers')}
         searchQuery={search}
         onSearchChange={setSearch}
         filterValue={statusFilter}
@@ -220,7 +220,9 @@ export const PartnersView: React.FC<PartnersViewProps> = ({
         hasNext={currentIdx >= 0 && currentIdx < filtered.length - 1}
         onPrev={() => currentIdx > 0 && handleSelect(filtered[currentIdx - 1])}
         onNext={() => currentIdx < filtered.length - 1 && handleSelect(filtered[currentIdx + 1])}
+        currentIndex={currentIdx}
         listCount={filtered.length}
+        hasSelection={Boolean(activeRecord)}
         isEditing={isEditing}
         isNew={isNew}
         canImport
@@ -232,7 +234,7 @@ export const PartnersView: React.FC<PartnersViewProps> = ({
         onImport={() => setImportOpen(true)}
         statusBanner={
           activeRecord && !isNew ? (
-            <span className="text-xs font-medium text-slate-600">
+            <span className="text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg px-3 py-1.5">
               {t.currentBalance}:{' '}
               <strong className="font-mono tabular-nums text-slate-900">
                 {formatCurrency(activeRecord.currentBalance)}
@@ -242,7 +244,7 @@ export const PartnersView: React.FC<PartnersViewProps> = ({
         }
         listContent={
           filtered.length === 0 ? (
-            <div className="p-6 text-center text-xs text-slate-500">{t.noRecords}</div>
+            <div className="py-8 text-center text-xs text-slate-500">{t.noRecords}</div>
           ) : (
             filtered.map((item) => {
               const selected = activeRecord?.id === item.id && !isNew;
@@ -251,19 +253,19 @@ export const PartnersView: React.FC<PartnersViewProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => handleSelect(item)}
-                  className={`w-full text-start px-4 py-3 transition-colors flex items-center justify-between gap-2 ${
-                    selected ? 'bg-teal-50/90 text-teal-950' : 'hover:bg-slate-50'
+                  className={`w-full text-start px-3 py-2 rounded-lg text-sm transition-colors flex items-center justify-between gap-2 ${
+                    selected
+                      ? 'bg-sky-200/80 text-slate-900 font-semibold'
+                      : 'text-slate-700 hover:bg-slate-100'
                   }`}
                 >
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-slate-900 truncate">{item.name}</div>
-                    <div className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
-                      #{item.no} · {item.phone || '-'} · {item.isActive ? t.statusActive : t.statusStopped}
-                    </div>
-                  </div>
-                  <div className="text-xs font-mono tabular-nums font-semibold text-slate-800 shrink-0">
-                    {formatCurrency(item.currentBalance)}
-                  </div>
+                  <span className="truncate">
+                    <span className="font-mono tabular-nums me-2">{item.no}</span>
+                    <span>{item.name}</span>
+                  </span>
+                  <span className="text-xs font-mono tabular-nums text-slate-500 shrink-0">
+                    {selected ? '—' : ''}
+                  </span>
                 </button>
               );
             })
@@ -271,148 +273,155 @@ export const PartnersView: React.FC<PartnersViewProps> = ({
         }
       >
         {!activeRecord && !isNew ? (
-          <div className="py-12 text-center space-y-3">
+          <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
             <p className="text-sm text-slate-500">{t.noRecords}</p>
             <button
               type="button"
               onClick={handleNew}
-              className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg"
+              className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-lg"
             >
               {t.newBtn}
             </button>
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  {mode === 'customer' ? (lang === 'ar' ? 'اسم العميل' : 'Customer Name') : (lang === 'ar' ? 'اسم المورد' : 'Supplier Name')} *
-                </label>
-                <input
-                  type="text"
-                  disabled={!isEditing}
-                  value={displayData.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50 disabled:text-slate-700"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">{t.phone}</label>
-                <input
-                  type="text"
-                  disabled={!isEditing}
-                  value={displayData.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg disabled:bg-slate-50"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">{t.email}</label>
-                <input
-                  type="email"
-                  disabled={!isEditing}
-                  value={displayData.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">{t.address}</label>
-                <input
-                  type="text"
-                  disabled={!isEditing}
-                  value={displayData.address}
-                  onChange={(e) => setForm({ ...form, address: e.target.value })}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">{t.openingBalance}</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  disabled={!isEditing}
-                  value={displayData.openingBalance}
-                  onChange={(e) => setForm({ ...form, openingBalance: Number(e.target.value) })}
-                  className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-lg disabled:bg-slate-50"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">{t.balanceType}</label>
-                <select
-                  disabled={!isEditing}
-                  value={displayData.balanceType}
-                  onChange={(e) => setForm({ ...form, balanceType: e.target.value as 'debit' | 'credit' })}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-                >
-                  <option value="debit">{t.debit}</option>
-                  <option value="credit">{t.credit}</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  {lang === 'ar' ? 'السجل التجاري' : 'Commercial Reg.'}
-                </label>
-                <input
-                  type="text"
-                  disabled={!isEditing}
-                  value={displayData.commercialReg}
-                  onChange={(e) => setForm({ ...form, commercialReg: e.target.value })}
-                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg disabled:bg-slate-50"
-                />
-              </div>
-
-              {mode === 'customer' && (
+            <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+              <h3 className="text-sm font-bold text-slate-900">
+                {mode === 'customer'
+                  ? (lang === 'ar' ? 'بيانات العميل المحدد' : 'Selected Customer Details')
+                  : (lang === 'ar' ? 'بيانات المورد المحدد' : 'Selected Supplier Details')}
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">
-                    {lang === 'ar' ? 'الرقم الضريبي' : 'Tax Number'}
+                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                    {mode === 'customer' ? (lang === 'ar' ? 'اسم العميل' : 'Customer Name') : (lang === 'ar' ? 'اسم المورد' : 'Supplier Name')} *
                   </label>
                   <input
                     type="text"
                     disabled={!isEditing}
-                    value={displayData.taxNumber}
-                    onChange={(e) => setForm({ ...form, taxNumber: e.target.value })}
-                    className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg disabled:bg-slate-50"
+                    value={displayData.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-700 focus:outline-none focus:border-blue-600"
                   />
                 </div>
-              )}
 
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">{t.status}</label>
-                <select
-                  disabled={!isEditing}
-                  value={displayData.isActive ? 'active' : 'stopped'}
-                  onChange={(e) => setForm({ ...form, isActive: e.target.value === 'active' })}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-                >
-                  <option value="active">{t.statusActive}</option>
-                  <option value="stopped">{t.statusStopped}</option>
-                </select>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1.5">{t.phone}</label>
+                  <input
+                    type="text"
+                    disabled={!isEditing}
+                    value={displayData.phone}
+                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1.5">{t.email}</label>
+                  <input
+                    type="email"
+                    disabled={!isEditing}
+                    value={displayData.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1.5">{t.address}</label>
+                  <input
+                    type="text"
+                    disabled={!isEditing}
+                    value={displayData.address}
+                    onChange={(e) => setForm({ ...form, address: e.target.value })}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1.5">{t.openingBalance}</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    disabled={!isEditing}
+                    value={displayData.openingBalance}
+                    onChange={(e) => setForm({ ...form, openingBalance: Number(e.target.value) })}
+                    className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1.5">{t.balanceType}</label>
+                  <select
+                    disabled={!isEditing}
+                    value={displayData.balanceType}
+                    onChange={(e) => setForm({ ...form, balanceType: e.target.value as 'debit' | 'credit' })}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+                  >
+                    <option value="debit">{t.debit}</option>
+                    <option value="credit">{t.credit}</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                    {lang === 'ar' ? 'السجل التجاري' : 'Commercial Reg.'}
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!isEditing}
+                    value={displayData.commercialReg}
+                    onChange={(e) => setForm({ ...form, commercialReg: e.target.value })}
+                    className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+
+                {mode === 'customer' && (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      {lang === 'ar' ? 'الرقم الضريبي' : 'Tax Number'}
+                    </label>
+                    <input
+                      type="text"
+                      disabled={!isEditing}
+                      value={displayData.taxNumber}
+                      onChange={(e) => setForm({ ...form, taxNumber: e.target.value })}
+                      className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1.5">{t.status}</label>
+                  <select
+                    disabled={!isEditing}
+                    value={displayData.isActive ? 'active' : 'stopped'}
+                    onChange={(e) => setForm({ ...form, isActive: e.target.value === 'active' })}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+                  >
+                    <option value="active">{t.statusActive}</option>
+                    <option value="stopped">{t.statusStopped}</option>
+                  </select>
+                </div>
               </div>
             </div>
 
-            {/* Sub Table: Statement of Account */}
+            {/* Card 2: Statement of Account */}
             {!isNew && activeRecord && (
-              <div className="pt-4 border-t border-slate-200 space-y-3">
+              <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
                 <h3 className="text-sm font-bold text-slate-900">
                   {lang === 'ar' ? 'كشف الحساب والحركات المرتبطة' : 'Account Statement & Linked Transactions'}
                 </h3>
                 <div className="border border-slate-200 rounded-lg overflow-x-auto">
                   <table className="w-full text-sm">
-                    <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500">
+                    <thead className="bg-slate-200/75 border-b border-slate-200 text-xs text-slate-700">
                       <tr>
-                        <th className="text-start py-2.5 px-3 font-semibold">{t.date}</th>
-                        <th className="text-start py-2.5 px-3 font-semibold">{t.code}</th>
-                        <th className="text-start py-2.5 px-3 font-semibold">{lang === 'ar' ? 'البيان' : 'Description'}</th>
-                        <th className="text-end py-2.5 px-3 font-semibold">{t.debit}</th>
-                        <th className="text-end py-2.5 px-3 font-semibold">{t.credit}</th>
-                        <th className="text-end py-2.5 px-3 font-semibold">{t.balance}</th>
+                        <th className="text-start py-2.5 px-3 font-bold">{t.date}</th>
+                        <th className="text-start py-2.5 px-3 font-bold">{t.code}</th>
+                        <th className="text-start py-2.5 px-3 font-bold">{lang === 'ar' ? 'البيان' : 'Description'}</th>
+                        <th className="text-end py-2.5 px-3 font-bold">{t.debit}</th>
+                        <th className="text-end py-2.5 px-3 font-bold">{t.credit}</th>
+                        <th className="text-end py-2.5 px-3 font-bold">{t.balance}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -424,7 +433,7 @@ export const PartnersView: React.FC<PartnersViewProps> = ({
                         </tr>
                       ) : (
                         statement.map((row, idx) => (
-                          <tr key={idx} className="hover:bg-slate-50/70">
+                          <tr key={idx} className="odd:bg-white even:bg-slate-100/70">
                             <td className="py-2.5 px-3 font-mono tabular-nums text-xs text-slate-600">{row.date}</td>
                             <td className="py-2.5 px-3 font-mono tabular-nums text-xs font-medium text-slate-800">{row.reference}</td>
                             <td className="py-2.5 px-3 text-slate-800">{row.description}</td>

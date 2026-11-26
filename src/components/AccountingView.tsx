@@ -111,7 +111,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
     return (
       <TwoPaneLayout
         lang={lang}
-        listTitle={lang === 'ar' ? 'الشجرة المحاسبية (1000 - 6000)' : 'Chart of Accounts'}
+        listTitle={lang === 'ar' ? 'الشجرة المحاسبية' : 'Chart of Accounts'}
         searchQuery={accSearch}
         onSearchChange={setAccSearch}
         filterValue={accTypeFilter}
@@ -128,7 +128,9 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
         hasNext={accIdx >= 0 && accIdx < filteredAccounts.length - 1}
         onPrev={() => accIdx > 0 && setSelectedAccId(filteredAccounts[accIdx - 1].id)}
         onNext={() => accIdx < filteredAccounts.length - 1 && setSelectedAccId(filteredAccounts[accIdx + 1].id)}
+        currentIndex={accIdx}
         listCount={filteredAccounts.length}
+        hasSelection={Boolean(activeAccount)}
         isEditing={accNew}
         isNew={accNew}
         canEdit={false}
@@ -143,120 +145,131 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
         onSave={handleSaveAccount}
         onCancel={() => setAccNew(false)}
         onDelete={handleDeleteAccount}
-        listContent={filteredAccounts.map((acc) => {
-          const selected = activeAccount?.id === acc.id && !accNew;
-          return (
-            <button
-              key={acc.id}
-              type="button"
-              onClick={() => {
-                setSelectedAccId(acc.id);
-                setAccNew(false);
-              }}
-              className={`w-full text-start px-4 py-2.5 transition-colors flex items-center justify-between gap-2 ${
-                selected ? 'bg-teal-50/90 text-teal-950' : 'hover:bg-slate-50'
-              } ${!acc.isLeaf ? 'bg-slate-50/80 font-bold' : 'ps-7'}`}
-            >
-              <div className="min-w-0">
-                <div className="text-sm text-slate-900 truncate">
-                  <span className="font-mono text-xs text-slate-500 me-2">{acc.code}</span>
-                  {lang === 'ar' ? acc.name : acc.nameEn}
-                </div>
-              </div>
-              {acc.isLeaf && (
-                <span className="text-xs font-mono tabular-nums font-medium text-slate-700 shrink-0">
-                  {formatCurrency(acc.balance)}
-                </span>
-              )}
-            </button>
-          );
-        })}
+        listContent={
+          filteredAccounts.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-500">{t.noRecords}</div>
+          ) : (
+            filteredAccounts.map((acc) => {
+              const selected = activeAccount?.id === acc.id && !accNew;
+              return (
+                <button
+                  key={acc.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedAccId(acc.id);
+                    setAccNew(false);
+                  }}
+                  className={`w-full text-start px-3 py-2 rounded-lg text-sm transition-colors flex items-center justify-between gap-2 ${
+                    selected
+                      ? 'bg-sky-200/80 text-slate-900 font-semibold'
+                      : !acc.isLeaf
+                        ? 'text-slate-900 font-semibold bg-slate-50 hover:bg-slate-100'
+                        : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <span className="truncate">
+                    <span className="font-mono tabular-nums me-2">{acc.code}</span>
+                    <span>{lang === 'ar' ? acc.name : acc.nameEn}</span>
+                  </span>
+                  <span className="text-xs font-mono tabular-nums text-slate-500 shrink-0">
+                    {selected ? '—' : ''}
+                  </span>
+                </button>
+              );
+            })
+          )
+        }
       >
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">{t.code} *</label>
-            <input
-              type="text"
-              disabled={!accNew}
-              value={accNew ? accCode : activeAccount?.code ?? ''}
-              onChange={(e) => setAccCode(e.target.value)}
-              placeholder="e.g. 4201"
-              className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg disabled:bg-slate-50"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">{t.name} *</label>
-            <input
-              type="text"
-              disabled={!accNew}
-              value={accNew ? accName : activeAccount?.name ?? ''}
-              onChange={(e) => setAccName(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">
-              {lang === 'ar' ? 'تصنيف الحساب' : 'Account Type'}
-            </label>
-            <select
-              disabled={!accNew}
-              value={accNew ? accType : activeAccount?.type ?? 'ASSET'}
-              onChange={(e) => setAccType(e.target.value as Account['type'])}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-            >
-              <option value="ASSET">{lang === 'ar' ? 'أصول' : 'Asset'}</option>
-              <option value="LIABILITY">{lang === 'ar' ? 'خصوم' : 'Liability'}</option>
-              <option value="EQUITY">{lang === 'ar' ? 'حقوق ملكية' : 'Equity'}</option>
-              <option value="REVENUE">{lang === 'ar' ? 'إيرادات' : 'Revenue'}</option>
-              <option value="EXPENSE">{lang === 'ar' ? 'مصاريف' : 'Expense'}</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">
-              {lang === 'ar' ? 'الحساب الأب' : 'Parent Account'}
-            </label>
-            <select
-              disabled={!accNew}
-              value={accNew ? accParentId : activeAccount?.parentId ?? ''}
-              onChange={(e) => setAccParentId(e.target.value ? Number(e.target.value) : '')}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-            >
-              <option value="">{lang === 'ar' ? 'رئيسي' : 'Root'}</option>
-              {db.accounts
-                .filter((a) => !a.isLeaf)
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.code} - {lang === 'ar' ? a.name : a.nameEn}
-                  </option>
-                ))}
-            </select>
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+          <h3 className="text-sm font-bold text-slate-900">
+            {lang === 'ar' ? 'بيانات الحساب المحدد' : 'Selected Account Details'}
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">{t.code} *</label>
+              <input
+                type="text"
+                disabled={!accNew}
+                value={accNew ? accCode : activeAccount?.code ?? ''}
+                onChange={(e) => setAccCode(e.target.value)}
+                placeholder="e.g. 4201"
+                className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">{t.name} *</label>
+              <input
+                type="text"
+                disabled={!accNew}
+                value={accNew ? accName : activeAccount?.name ?? ''}
+                onChange={(e) => setAccName(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-700 focus:outline-none focus:border-blue-600"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                {lang === 'ar' ? 'تصنيف الحساب' : 'Account Type'}
+              </label>
+              <select
+                disabled={!accNew}
+                value={accNew ? accType : activeAccount?.type ?? 'ASSET'}
+                onChange={(e) => setAccType(e.target.value as Account['type'])}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+              >
+                <option value="ASSET">{lang === 'ar' ? 'أصول' : 'Asset'}</option>
+                <option value="LIABILITY">{lang === 'ar' ? 'خصوم' : 'Liability'}</option>
+                <option value="EQUITY">{lang === 'ar' ? 'حقوق ملكية' : 'Equity'}</option>
+                <option value="REVENUE">{lang === 'ar' ? 'إيرادات' : 'Revenue'}</option>
+                <option value="EXPENSE">{lang === 'ar' ? 'مصاريف' : 'Expense'}</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                {lang === 'ar' ? 'الحساب الأب' : 'Parent Account'}
+              </label>
+              <select
+                disabled={!accNew}
+                value={accNew ? accParentId : activeAccount?.parentId ?? ''}
+                onChange={(e) => setAccParentId(e.target.value ? Number(e.target.value) : '')}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+              >
+                <option value="">{lang === 'ar' ? 'رئيسي' : 'Root'}</option>
+                {db.accounts
+                  .filter((a) => !a.isLeaf)
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.code} - {lang === 'ar' ? a.name : a.nameEn}
+                    </option>
+                  ))}
+              </select>
+            </div>
           </div>
         </div>
 
-        {/* Complete Chart Overview Sub-Table */}
-        <div className="pt-4 border-t border-slate-200 space-y-3">
+        {/* Card 2: Complete Chart Overview Sub-Table */}
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
           <h3 className="text-sm font-bold text-slate-900">
             {lang === 'ar' ? 'ملخص أرصدة الحسابات' : 'Accounts Balance Sheet Summary'}
           </h3>
           <div className="border border-slate-200 rounded-lg overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500">
+              <thead className="bg-slate-200/75 border-b border-slate-200 text-xs text-slate-700">
                 <tr>
-                  <th className="text-start py-2.5 px-3 font-semibold">{t.code}</th>
-                  <th className="text-start py-2.5 px-3 font-semibold">{t.name}</th>
-                  <th className="text-start py-2.5 px-3 font-semibold">{lang === 'ar' ? 'الطبيعة' : 'Normal'}</th>
-                  <th className="text-end py-2.5 px-3 font-semibold">{t.balance}</th>
+                  <th className="text-start py-2.5 px-3 font-bold">{t.code}</th>
+                  <th className="text-start py-2.5 px-3 font-bold">{t.name}</th>
+                  <th className="text-start py-2.5 px-3 font-bold">{lang === 'ar' ? 'الطبيعة' : 'Normal'}</th>
+                  <th className="text-end py-2.5 px-3 font-bold">{t.balance}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {db.accounts.map((a) => (
-                  <tr key={a.id} className={!a.isLeaf ? 'bg-slate-50/70 font-semibold' : ''}>
-                    <td className="py-2 px-3 font-mono text-xs text-slate-600">{a.code}</td>
-                    <td className="py-2 px-3 text-slate-900">{lang === 'ar' ? a.name : a.nameEn}</td>
-                    <td className="py-2 px-3 text-xs text-slate-500">
+                  <tr key={a.id} className={!a.isLeaf ? 'bg-slate-100 font-semibold' : 'odd:bg-white even:bg-slate-100/70'}>
+                    <td className="py-2.5 px-3 font-mono text-xs text-slate-600">{a.code}</td>
+                    <td className="py-2.5 px-3 text-slate-900">{lang === 'ar' ? a.name : a.nameEn}</td>
+                    <td className="py-2.5 px-3 text-xs text-slate-500">
                       {a.normalBalance === 'DEBIT' ? t.debit : t.credit}
                     </td>
-                    <td className="py-2 px-3 text-end font-mono tabular-nums font-semibold text-slate-900">
+                    <td className="py-2.5 px-3 text-end font-mono tabular-nums font-semibold text-slate-900">
                       {a.isLeaf ? formatCurrency(a.balance) : '-'}
                     </td>
                   </tr>
@@ -297,7 +310,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
   return (
     <TwoPaneLayout
       lang={lang}
-      listTitle={lang === 'ar' ? 'دفتر القيود اليومية' : 'Journal Entries'}
+      listTitle={lang === 'ar' ? 'القيود اليومية' : 'Journal Entries'}
       searchQuery={jSearch}
       onSearchChange={setJSearch}
       filterValue={jFilter}
@@ -313,7 +326,9 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
       hasNext={jIdx >= 0 && jIdx < filteredJournals.length - 1}
       onPrev={() => jIdx > 0 && setSelectedJournalId(filteredJournals[jIdx - 1].id)}
       onNext={() => jIdx < filteredJournals.length - 1 && setSelectedJournalId(filteredJournals[jIdx + 1].id)}
+      currentIndex={jIdx}
       listCount={filteredJournals.length}
+      hasSelection={Boolean(activeJournal)}
       isEditing={jNew}
       isNew={jNew}
       canEdit={false}
@@ -330,62 +345,70 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
       }}
       onSave={handleSaveJournal}
       onCancel={() => setJNew(false)}
-      listContent={filteredJournals.map((entry) => {
-        const selected = activeJournal?.id === entry.id && !jNew;
-        const sumDebit = entry.lines.reduce((s, l) => s + l.debit, 0);
-        return (
-          <button
-            key={entry.id}
-            type="button"
-            onClick={() => {
-              setSelectedJournalId(entry.id);
-              setJNew(false);
-            }}
-            className={`w-full text-start px-4 py-3 transition-colors flex items-center justify-between gap-2 ${
-              selected ? 'bg-teal-50/90 text-teal-950' : 'hover:bg-slate-50'
-            }`}
-          >
-            <div className="min-w-0">
-              <div className="text-sm font-semibold text-slate-900 truncate">
-                #{entry.no} · {entry.description}
-              </div>
-              <div className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
-                {entry.date} · {entry.sourceType}
-              </div>
-            </div>
-            <div className="text-xs font-mono tabular-nums font-semibold text-slate-800 shrink-0">
-              {formatCurrency(sumDebit)}
-            </div>
-          </button>
-        );
-      })}
+      listContent={
+        filteredJournals.length === 0 ? (
+          <div className="py-8 text-center text-xs text-slate-500">{t.noRecords}</div>
+        ) : (
+          filteredJournals.map((entry) => {
+            const selected = activeJournal?.id === entry.id && !jNew;
+            return (
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() => {
+                  setSelectedJournalId(entry.id);
+                  setJNew(false);
+                }}
+                className={`w-full text-start px-3 py-2 rounded-lg text-sm transition-colors flex items-center justify-between gap-2 ${
+                  selected
+                    ? 'bg-sky-200/80 text-slate-900 font-semibold'
+                    : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <span className="truncate">
+                  <span className="font-mono tabular-nums me-2">{entry.no}</span>
+                  <span>{entry.description}</span>
+                </span>
+                <span className="text-xs font-mono tabular-nums text-slate-500 shrink-0">
+                  {selected ? '—' : ''}
+                </span>
+              </button>
+            );
+          })
+        )
+      }
     >
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">{t.date}</label>
-          <input
-            type="date"
-            disabled={!jNew}
-            value={jNew ? jDate : activeJournal?.date ?? ''}
-            onChange={(e) => setJDate(e.target.value)}
-            className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg disabled:bg-slate-50"
-          />
-        </div>
-        <div className="md:col-span-2">
-          <label className="block text-xs font-medium text-slate-600 mb-1">
-            {lang === 'ar' ? 'البيان / الوصف' : 'Description'}
-          </label>
-          <input
-            type="text"
-            disabled={!jNew}
-            value={jNew ? jDesc : activeJournal?.description ?? ''}
-            onChange={(e) => setJDesc(e.target.value)}
-            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-          />
+      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+        <h3 className="text-sm font-bold text-slate-900">
+          {lang === 'ar' ? 'بيانات القيد المحدد' : 'Selected Journal Details'}
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1.5">{t.date}</label>
+            <input
+              type="date"
+              disabled={!jNew}
+              value={jNew ? jDate : activeJournal?.date ?? ''}
+              onChange={(e) => setJDate(e.target.value)}
+              className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-xs font-medium text-slate-600 mb-1.5">
+              {lang === 'ar' ? 'البيان / الوصف' : 'Description'}
+            </label>
+            <input
+              type="text"
+              disabled={!jNew}
+              value={jNew ? jDesc : activeJournal?.description ?? ''}
+              onChange={(e) => setJDesc(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-700 focus:outline-none focus:border-blue-600"
+            />
+          </div>
         </div>
       </div>
 
-      <div className="pt-4 border-t border-slate-200 space-y-3">
+      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-900">
             {lang === 'ar' ? 'تفاصيل أطراف القيد' : 'Journal Lines'}
@@ -394,7 +417,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
             <button
               type="button"
               onClick={() => setJLines([...jLines, { accountId: 2, debit: 0, credit: 0, note: '' }])}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-teal-700 bg-teal-50 rounded-lg"
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{t.addRowBtn}</span>
@@ -404,12 +427,12 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
 
         <div className="border border-slate-200 rounded-lg overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500">
+            <thead className="bg-slate-200/75 border-b border-slate-200 text-xs text-slate-700">
               <tr>
-                <th className="text-start py-2.5 px-3 font-semibold">{lang === 'ar' ? 'الحساب' : 'Account'}</th>
-                <th className="text-end py-2.5 px-3 font-semibold">{t.debit}</th>
-                <th className="text-end py-2.5 px-3 font-semibold">{t.credit}</th>
-                <th className="text-start py-2.5 px-3 font-semibold">{t.notes}</th>
+                <th className="text-start py-2.5 px-3 font-bold">{lang === 'ar' ? 'الحساب' : 'Account'}</th>
+                <th className="text-end py-2.5 px-3 font-bold">{t.debit}</th>
+                <th className="text-end py-2.5 px-3 font-bold">{t.credit}</th>
+                <th className="text-start py-2.5 px-3 font-bold">{t.notes}</th>
                 {jNew && <th className="py-2.5 px-3" />}
               </tr>
             </thead>
@@ -417,8 +440,8 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
               {(jNew ? jLines : activeJournal?.lines ?? []).map((line, idx) => {
                 const acc = db.accounts.find((a) => a.id === line.accountId);
                 return (
-                  <tr key={idx}>
-                    <td className="py-2 px-3">
+                  <tr key={idx} className="odd:bg-white even:bg-slate-100/70">
+                    <td className="py-2.5 px-3">
                       {jNew ? (
                         <select
                           value={line.accountId}
@@ -427,7 +450,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
                             copy[idx] = { ...copy[idx], accountId: Number(e.target.value) };
                             setJLines(copy);
                           }}
-                          className="w-full px-2 py-1 text-xs border border-slate-200 rounded"
+                          className="w-full px-2 py-1 text-xs border border-slate-200 rounded bg-white"
                         >
                           {db.accounts
                             .filter((a) => a.isLeaf)
@@ -444,7 +467,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
                         </span>
                       )}
                     </td>
-                    <td className="py-2 px-3 text-end font-mono tabular-nums">
+                    <td className="py-2.5 px-3 text-end font-mono tabular-nums">
                       {jNew ? (
                         <input
                           type="number"
@@ -456,13 +479,13 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
                             copy[idx] = { ...copy[idx], debit: Number(e.target.value), credit: 0 };
                             setJLines(copy);
                           }}
-                          className="w-28 px-2 py-1 text-xs text-end font-mono border border-slate-200 rounded"
+                          className="w-28 px-2 py-1 text-xs text-end font-mono border border-slate-200 rounded bg-white"
                         />
                       ) : (
                         formatCurrency(line.debit)
                       )}
                     </td>
-                    <td className="py-2 px-3 text-end font-mono tabular-nums">
+                    <td className="py-2.5 px-3 text-end font-mono tabular-nums">
                       {jNew ? (
                         <input
                           type="number"
@@ -474,13 +497,13 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
                             copy[idx] = { ...copy[idx], credit: Number(e.target.value), debit: 0 };
                             setJLines(copy);
                           }}
-                          className="w-28 px-2 py-1 text-xs text-end font-mono border border-slate-200 rounded"
+                          className="w-28 px-2 py-1 text-xs text-end font-mono border border-slate-200 rounded bg-white"
                         />
                       ) : (
                         formatCurrency(line.credit)
                       )}
                     </td>
-                    <td className="py-2 px-3 text-xs text-slate-600">
+                    <td className="py-2.5 px-3 text-xs text-slate-600">
                       {jNew ? (
                         <input
                           type="text"
@@ -490,14 +513,14 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
                             copy[idx] = { ...copy[idx], note: e.target.value };
                             setJLines(copy);
                           }}
-                          className="w-full px-2 py-1 text-xs border border-slate-200 rounded"
+                          className="w-full px-2 py-1 text-xs border border-slate-200 rounded bg-white"
                         />
                       ) : (
                         line.note || '-'
                       )}
                     </td>
                     {jNew && (
-                      <td className="py-2 px-3 text-center">
+                      <td className="py-2.5 px-3 text-center">
                         {jLines.length > 2 && (
                           <button
                             type="button"

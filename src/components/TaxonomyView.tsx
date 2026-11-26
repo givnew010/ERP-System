@@ -145,7 +145,7 @@ export const TaxonomyView: React.FC<TaxonomyViewProps> = ({
   return (
     <TwoPaneLayout
       lang={lang}
-      listTitle={mode === 'category' ? (lang === 'ar' ? 'قائمة التصنيفات' : 'Categories List') : (lang === 'ar' ? 'قائمة الوحدات' : 'Units List')}
+      listTitle={mode === 'category' ? (lang === 'ar' ? 'التصنيفات' : 'Categories') : (lang === 'ar' ? 'الوحدات' : 'Units')}
       searchQuery={search}
       onSearchChange={setSearch}
       filterValue={statusFilter}
@@ -159,7 +159,9 @@ export const TaxonomyView: React.FC<TaxonomyViewProps> = ({
       hasNext={currentIdx >= 0 && currentIdx < filtered.length - 1}
       onPrev={() => currentIdx > 0 && handleSelect(filtered[currentIdx - 1])}
       onNext={() => currentIdx < filtered.length - 1 && handleSelect(filtered[currentIdx + 1])}
+      currentIndex={currentIdx}
       listCount={filtered.length}
+      hasSelection={Boolean(activeRecord)}
       isEditing={isEditing}
       isNew={isNew}
       onNew={handleNew}
@@ -173,7 +175,7 @@ export const TaxonomyView: React.FC<TaxonomyViewProps> = ({
       onDelete={handleDelete}
       listContent={
         filtered.length === 0 ? (
-          <div className="p-6 text-center text-xs text-slate-500">{t.noRecords}</div>
+          <div className="py-8 text-center text-xs text-slate-500">{t.noRecords}</div>
         ) : (
           filtered.map((item) => {
             const selected = activeRecord?.id === item.id && !isNew;
@@ -182,106 +184,118 @@ export const TaxonomyView: React.FC<TaxonomyViewProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => handleSelect(item)}
-                className={`w-full text-start px-4 py-3 transition-colors ${
-                  selected ? 'bg-teal-50/90 text-teal-950' : 'hover:bg-slate-50'
+                className={`w-full text-start px-3 py-2 rounded-lg text-sm transition-colors flex items-center justify-between gap-2 ${
+                  selected
+                    ? 'bg-sky-200/80 text-slate-900 font-semibold'
+                    : 'text-slate-700 hover:bg-slate-100'
                 }`}
               >
-                <div className="text-sm font-semibold text-slate-900">{item.name}</div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  #{item.no} · {item.description || '-'}
-                </div>
+                <span className="truncate">
+                  <span className="font-mono tabular-nums me-2">{item.no}</span>
+                  <span>{item.name}</span>
+                </span>
+                <span className="text-xs font-mono tabular-nums text-slate-500 shrink-0">
+                  {selected ? '—' : ''}
+                </span>
               </button>
             );
           })
         )
       }
     >
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">
-            {mode === 'category' ? (lang === 'ar' ? 'اسم التصنيف' : 'Category Name') : (lang === 'ar' ? 'اسم الوحدة' : 'Unit Name')} *
-          </label>
-          <input
-            type="text"
-            disabled={!isEditing}
-            value={displayName}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-          />
-        </div>
-
-        {mode === 'category' && (
+      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+        <h3 className="text-sm font-bold text-slate-900">
+          {mode === 'category'
+            ? (lang === 'ar' ? 'بيانات التصنيف المحدد' : 'Selected Category Details')
+            : (lang === 'ar' ? 'بيانات الوحدة المحددة' : 'Selected Unit Details')}
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">
-              {lang === 'ar' ? 'التصنيف الأب' : 'Parent Category'}
+            <label className="block text-xs font-medium text-slate-600 mb-1.5">
+              {mode === 'category' ? (lang === 'ar' ? 'اسم التصنيف' : 'Category Name') : (lang === 'ar' ? 'اسم الوحدة' : 'Unit Name')} *
             </label>
+            <input
+              type="text"
+              disabled={!isEditing}
+              value={displayName}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-700 focus:outline-none focus:border-blue-600"
+            />
+          </div>
+
+          {mode === 'category' && (
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                {lang === 'ar' ? 'التصنيف الأب' : 'Parent Category'}
+              </label>
+              <select
+                disabled={!isEditing}
+                value={displayParent}
+                onChange={(e) => setParentId(e.target.value ? Number(e.target.value) : '')}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+              >
+                <option value="">{lang === 'ar' ? 'بدون (تصنيف رئيسي)' : 'None (Root)'}</option>
+                {db.categories
+                  .filter((c) => c.id !== activeRecord?.id)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1.5">{t.status}</label>
             <select
               disabled={!isEditing}
-              value={displayParent}
-              onChange={(e) => setParentId(e.target.value ? Number(e.target.value) : '')}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
+              value={displayActive ? 'active' : 'stopped'}
+              onChange={(e) => setIsActive(e.target.value === 'active')}
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
             >
-              <option value="">{lang === 'ar' ? 'بدون (تصنيف رئيسي)' : 'None (Root)'}</option>
-              {db.categories
-                .filter((c) => c.id !== activeRecord?.id)
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+              <option value="active">{t.statusActive}</option>
+              <option value="stopped">{t.statusStopped}</option>
             </select>
           </div>
-        )}
 
-        <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">{t.status}</label>
-          <select
-            disabled={!isEditing}
-            value={displayActive ? 'active' : 'stopped'}
-            onChange={(e) => setIsActive(e.target.value === 'active')}
-            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-          >
-            <option value="active">{t.statusActive}</option>
-            <option value="stopped">{t.statusStopped}</option>
-          </select>
-        </div>
-
-        <div className="md:col-span-2">
-          <label className="block text-xs font-medium text-slate-600 mb-1">
-            {lang === 'ar' ? 'الوصف' : 'Description'}
-          </label>
-          <textarea
-            rows={3}
-            disabled={!isEditing}
-            value={displayDesc}
-            onChange={(e) => setDescription(e.target.value)}
-            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-          />
+          <div className="md:col-span-2">
+            <label className="block text-xs font-medium text-slate-600 mb-1.5">
+              {lang === 'ar' ? 'الوصف' : 'Description'}
+            </label>
+            <textarea
+              rows={2}
+              disabled={!isEditing}
+              value={displayDesc}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+            />
+          </div>
         </div>
       </div>
 
-      {/* Sub-table showing all records summary */}
-      <div className="pt-4 border-t border-slate-200 space-y-3">
+      {/* Card 2: Overview Sub-table */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
         <h3 className="text-sm font-bold text-slate-900">
           {mode === 'category' ? (lang === 'ar' ? 'جدول التصنيفات' : 'Categories Overview') : (lang === 'ar' ? 'جدول الوحدات' : 'Units Overview')}
         </h3>
         <div className="border border-slate-200 rounded-lg overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500">
+            <thead className="bg-slate-200/75 border-b border-slate-200 text-xs text-slate-700">
               <tr>
-                <th className="text-start py-2.5 px-3 font-semibold">#</th>
-                <th className="text-start py-2.5 px-3 font-semibold">{t.name}</th>
-                <th className="text-start py-2.5 px-3 font-semibold">{lang === 'ar' ? 'الوصف' : 'Description'}</th>
-                <th className="text-start py-2.5 px-3 font-semibold">{t.status}</th>
+                <th className="text-start py-2.5 px-3 font-bold">#</th>
+                <th className="text-start py-2.5 px-3 font-bold">{t.name}</th>
+                <th className="text-start py-2.5 px-3 font-bold">{lang === 'ar' ? 'الوصف' : 'Description'}</th>
+                <th className="text-start py-2.5 px-3 font-bold">{t.status}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {records.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-50/70">
-                  <td className="py-2 px-3 font-mono tabular-nums text-xs text-slate-500">{r.no}</td>
-                  <td className="py-2 px-3 font-medium text-slate-900">{r.name}</td>
-                  <td className="py-2 px-3 text-xs text-slate-600">{r.description || '-'}</td>
-                  <td className="py-2 px-3 text-xs">{r.isActive ? t.statusActive : t.statusStopped}</td>
+                <tr key={r.id} className="odd:bg-white even:bg-slate-100/70">
+                  <td className="py-2.5 px-3 font-mono tabular-nums text-xs text-slate-600">{r.no}</td>
+                  <td className="py-2.5 px-3 font-medium text-slate-900">{r.name}</td>
+                  <td className="py-2.5 px-3 text-xs text-slate-600">{r.description || '-'}</td>
+                  <td className="py-2.5 px-3 text-xs">{r.isActive ? t.statusActive : t.statusStopped}</td>
                 </tr>
               ))}
             </tbody>

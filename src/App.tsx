@@ -292,7 +292,13 @@ export default function App() {
           onQuickNewSale={() => setActivePage('sales-invoices')}
         />
 
-        <main className="flex-1 p-3 sm:p-5 overflow-y-auto min-h-0">
+        <main
+          className={
+            activePage !== 'dashboard' && !activePage.startsWith('report-')
+              ? 'flex-1 overflow-y-auto sm:overflow-hidden min-h-0'
+              : 'flex-1 p-3 sm:p-5 overflow-y-auto min-h-0'
+          }
+        >
           {renderPage()}
         </main>
       </div>

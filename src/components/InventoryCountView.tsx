@@ -133,7 +133,7 @@ export const InventoryCountView: React.FC<InventoryCountViewProps> = ({
   return (
     <TwoPaneLayout
       lang={lang}
-      listTitle={lang === 'ar' ? 'سجلات الجرد المخزني' : 'Inventory Counts'}
+      listTitle={lang === 'ar' ? 'الجرد المخزني' : 'Inventory Counts'}
       searchQuery={search}
       onSearchChange={setSearch}
       filterValue={statusFilter}
@@ -147,7 +147,9 @@ export const InventoryCountView: React.FC<InventoryCountViewProps> = ({
       hasNext={currentIdx >= 0 && currentIdx < filtered.length - 1}
       onPrev={() => currentIdx > 0 && setSelectedId(filtered[currentIdx - 1].id)}
       onNext={() => currentIdx < filtered.length - 1 && setSelectedId(filtered[currentIdx + 1].id)}
+      currentIndex={currentIdx}
       listCount={filtered.length}
+      hasSelection={Boolean(activeAdj)}
       isEditing={isEditing}
       isNew={isNew}
       canEdit={false}
@@ -163,7 +165,7 @@ export const InventoryCountView: React.FC<InventoryCountViewProps> = ({
       onPost={handlePost}
       listContent={
         filtered.length === 0 ? (
-          <div className="p-6 text-center text-xs text-slate-500">{t.noRecords}</div>
+          <div className="py-8 text-center text-xs text-slate-500">{t.noRecords}</div>
         ) : (
           filtered.map((adj) => {
             const wh = db.warehouses.find((w) => w.id === adj.warehouseId);
@@ -177,16 +179,19 @@ export const InventoryCountView: React.FC<InventoryCountViewProps> = ({
                   setIsNew(false);
                   setIsEditing(false);
                 }}
-                className={`w-full text-start px-4 py-3 transition-colors ${
-                  selected ? 'bg-teal-50/90 text-teal-950' : 'hover:bg-slate-50'
+                className={`w-full text-start px-3 py-2 rounded-lg text-sm transition-colors flex items-center justify-between gap-2 ${
+                  selected
+                    ? 'bg-sky-200/80 text-slate-900 font-semibold'
+                    : 'text-slate-700 hover:bg-slate-100'
                 }`}
               >
-                <div className="text-sm font-semibold text-slate-900">
-                  #{adj.no} · {wh?.name ?? '-'}
-                </div>
-                <div className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
-                  {adj.date} · {adj.status === 'posted' ? t.statusPosted : t.statusDraft}
-                </div>
+                <span className="truncate">
+                  <span className="font-mono tabular-nums me-2">{adj.no}</span>
+                  <span>{wh?.name ?? adj.date}</span>
+                </span>
+                <span className="text-xs font-mono tabular-nums text-slate-500 shrink-0">
+                  {selected ? '—' : ''}
+                </span>
               </button>
             );
           })
@@ -194,78 +199,83 @@ export const InventoryCountView: React.FC<InventoryCountViewProps> = ({
       }
     >
       {!activeAdj && !isNew ? (
-        <div className="py-12 text-center space-y-3">
+        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
           <p className="text-sm text-slate-500">
             {lang === 'ar' ? 'لا توجد محاضر جرد مسجلة بعد. ابدأ بإنشاء جرد مخزني جديد.' : 'No inventory counts yet.'}
           </p>
           <button
             type="button"
             onClick={handleNew}
-            className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg"
+            className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-lg"
           >
             {t.newBtn}
           </button>
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">{t.date}</label>
-              <input
-                type="date"
-                disabled={!isEditing}
-                value={isEditing ? date : activeAdj?.date ?? ''}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg disabled:bg-slate-50"
-              />
-            </div>
+          <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+            <h3 className="text-sm font-bold text-slate-900">
+              {lang === 'ar' ? 'بيانات محضر الجرد المحدد' : 'Selected Inventory Count Details'}
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1.5">{t.date}</label>
+                <input
+                  type="date"
+                  disabled={!isEditing}
+                  value={isEditing ? date : activeAdj?.date ?? ''}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+                />
+              </div>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">{t.warehouse}</label>
-              <select
-                disabled={!isEditing}
-                value={isEditing ? warehouseId : activeAdj?.warehouseId ?? 1}
-                onChange={(e) => {
-                  const wh = Number(e.target.value);
-                  setWarehouseId(wh);
-                  setItemsDraft(buildItemsForWarehouse(wh));
-                }}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-              >
-                {db.warehouses.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1.5">{t.warehouse}</label>
+                <select
+                  disabled={!isEditing}
+                  value={isEditing ? warehouseId : activeAdj?.warehouseId ?? 1}
+                  onChange={(e) => {
+                    const wh = Number(e.target.value);
+                    setWarehouseId(wh);
+                    setItemsDraft(buildItemsForWarehouse(wh));
+                  }}
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+                >
+                  {db.warehouses.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">{t.notes}</label>
-              <input
-                type="text"
-                disabled={!isEditing}
-                value={isEditing ? note : activeAdj?.note ?? ''}
-                onChange={(e) => setNote(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-              />
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1.5">{t.notes}</label>
+                <input
+                  type="text"
+                  disabled={!isEditing}
+                  value={isEditing ? note : activeAdj?.note ?? ''}
+                  onChange={(e) => setNote(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+                />
+              </div>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-200 space-y-3">
+          <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
             <h3 className="text-sm font-bold text-slate-900">
               {lang === 'ar' ? 'مطابقة الكميات الفعلية مقابل النظام' : 'Physical Count vs System Stock'}
             </h3>
             <div className="border border-slate-200 rounded-lg overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500">
+                <thead className="bg-slate-200/75 border-b border-slate-200 text-xs text-slate-700">
                   <tr>
-                    <th className="text-start py-2.5 px-3 font-semibold">{t.product}</th>
-                    <th className="text-end py-2.5 px-3 font-semibold">{lang === 'ar' ? 'الكمية بالنظام' : 'System Qty'}</th>
-                    <th className="text-end py-2.5 px-3 font-semibold">{lang === 'ar' ? 'الكمية الفعلية' : 'Actual Qty'}</th>
-                    <th className="text-end py-2.5 px-3 font-semibold">{lang === 'ar' ? 'الفرق' : 'Variance'}</th>
-                    <th className="text-end py-2.5 px-3 font-semibold">{lang === 'ar' ? 'الأثر المالي' : 'Value Impact'}</th>
-                    <th className="text-start py-2.5 px-3 font-semibold">{lang === 'ar' ? 'السبب' : 'Reason'}</th>
+                    <th className="text-start py-2.5 px-3 font-bold">{t.product}</th>
+                    <th className="text-end py-2.5 px-3 font-bold">{lang === 'ar' ? 'الكمية بالنظام' : 'System Qty'}</th>
+                    <th className="text-end py-2.5 px-3 font-bold">{lang === 'ar' ? 'الكمية الفعلية' : 'Actual Qty'}</th>
+                    <th className="text-end py-2.5 px-3 font-bold">{lang === 'ar' ? 'الفرق' : 'Variance'}</th>
+                    <th className="text-end py-2.5 px-3 font-bold">{lang === 'ar' ? 'الأثر المالي' : 'Value Impact'}</th>
+                    <th className="text-start py-2.5 px-3 font-bold">{lang === 'ar' ? 'السبب' : 'Reason'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -274,12 +284,12 @@ export const InventoryCountView: React.FC<InventoryCountViewProps> = ({
                     const diff = row.actualQtyBase - row.systemQtyBase;
                     const valueDiff = diff * row.unitCostBase;
                     return (
-                      <tr key={row.productId}>
-                        <td className="py-2 px-3 font-medium text-slate-900">{prod?.name ?? '-'}</td>
-                        <td className="py-2 px-3 text-end font-mono tabular-nums text-slate-600">
+                      <tr key={row.productId} className="odd:bg-white even:bg-slate-100/70">
+                        <td className="py-2.5 px-3 font-medium text-slate-900">{prod?.name ?? '-'}</td>
+                        <td className="py-2.5 px-3 text-end font-mono tabular-nums text-slate-600">
                           {formatNumber(row.systemQtyBase, 2)}
                         </td>
-                        <td className="py-2 px-3 text-end font-mono tabular-nums">
+                        <td className="py-2.5 px-3 text-end font-mono tabular-nums">
                           {isEditing ? (
                             <input
                               type="number"
@@ -297,23 +307,23 @@ export const InventoryCountView: React.FC<InventoryCountViewProps> = ({
                                 };
                                 setItemsDraft(copy);
                               }}
-                              className="w-24 px-2 py-1 text-xs text-end font-mono border border-slate-200 rounded"
+                              className="w-24 px-2 py-1 text-xs text-end font-mono border border-slate-200 rounded bg-white"
                             />
                           ) : (
                             formatNumber(row.actualQtyBase, 2)
                           )}
                         </td>
                         <td
-                          className={`py-2 px-3 text-end font-mono tabular-nums font-semibold ${
+                          className={`py-2.5 px-3 text-end font-mono tabular-nums font-semibold ${
                             diff > 0 ? 'text-emerald-700' : diff < 0 ? 'text-rose-700' : 'text-slate-500'
                           }`}
                         >
                           {diff > 0 ? `+${formatNumber(diff, 2)}` : formatNumber(diff, 2)}
                         </td>
-                        <td className="py-2 px-3 text-end font-mono tabular-nums">
+                        <td className="py-2.5 px-3 text-end font-mono tabular-nums">
                           {formatCurrency(valueDiff)}
                         </td>
-                        <td className="py-2 px-3">
+                        <td className="py-2.5 px-3">
                           {isEditing ? (
                             <input
                               type="text"
@@ -324,7 +334,7 @@ export const InventoryCountView: React.FC<InventoryCountViewProps> = ({
                                 setItemsDraft(copy);
                               }}
                               placeholder={lang === 'ar' ? 'سبب التسوية' : 'Reason'}
-                              className="w-full px-2 py-1 text-xs border border-slate-200 rounded"
+                              className="w-full px-2 py-1 text-xs border border-slate-200 rounded bg-white"
                             />
                           ) : (
                             <span className="text-xs text-slate-600">{row.reason || '-'}</span>

@@ -329,10 +329,10 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
   }, [db.journalEntries, activeDoc, mode, isNew]);
 
   const listTitleMap: Record<InvoiceScreenMode, string> = {
-    sales: lang === 'ar' ? 'قائمة فواتير المبيعات' : 'Sales Invoices',
-    'sales-return': lang === 'ar' ? 'قائمة مردود المبيعات' : 'Sales Returns',
-    purchase: lang === 'ar' ? 'قائمة فواتير المشتريات' : 'Purchase Invoices',
-    'purchase-return': lang === 'ar' ? 'قائمة مردود المشتريات' : 'Purchase Returns',
+    sales: lang === 'ar' ? 'فواتير المبيعات' : 'Sales Invoices',
+    'sales-return': lang === 'ar' ? 'مردود المبيعات' : 'Sales Returns',
+    purchase: lang === 'ar' ? 'فواتير المشتريات' : 'Purchase Invoices',
+    'purchase-return': lang === 'ar' ? 'مردود المشتريات' : 'Purchase Returns',
   };
 
   const paymentLabels: Record<PaymentMethod, string> = {
@@ -359,7 +359,9 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
         hasNext={currentIdx >= 0 && currentIdx < filtered.length - 1}
         onPrev={() => currentIdx > 0 && handleSelect(filtered[currentIdx - 1])}
         onNext={() => currentIdx < filtered.length - 1 && handleSelect(filtered[currentIdx + 1])}
+        currentIndex={currentIdx}
         listCount={filtered.length}
+        hasSelection={Boolean(activeDoc)}
         isEditing={isEditing}
         isNew={isNew}
         canPost
@@ -384,21 +386,21 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
         statusBanner={
           activeDoc && !isNew ? (
             <span
-              className={`text-xs font-semibold ${
+              className={`text-xs font-semibold bg-white border border-slate-200 rounded-lg px-3 py-1.5 ${
                 activeDoc.status === 'posted' ? 'text-emerald-700' : 'text-amber-700'
               }`}
             >
               {activeDoc.status === 'posted' ? t.statusPosted : t.statusDraft} · #{activeDoc.no}
             </span>
           ) : isNew ? (
-            <span className="text-xs font-semibold text-teal-700">
+            <span className="text-xs font-semibold text-blue-700 bg-white border border-blue-200 rounded-lg px-3 py-1.5">
               {lang === 'ar' ? 'مستند جديد (مسودة)' : 'New Draft'}
             </span>
           ) : null
         }
         listContent={
           filtered.length === 0 ? (
-            <div className="p-6 text-center text-xs text-slate-500">{t.noRecords}</div>
+            <div className="py-8 text-center text-xs text-slate-500">{t.noRecords}</div>
           ) : (
             filtered.map((doc) => {
               const selected = activeDoc?.id === doc.id && !isNew;
@@ -407,21 +409,19 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                   key={doc.id}
                   type="button"
                   onClick={() => handleSelect(doc)}
-                  className={`w-full text-start px-4 py-3 transition-colors flex items-center justify-between gap-2 ${
-                    selected ? 'bg-teal-50/90 text-teal-950' : 'hover:bg-slate-50'
+                  className={`w-full text-start px-3 py-2 rounded-lg text-sm transition-colors flex items-center justify-between gap-2 ${
+                    selected
+                      ? 'bg-sky-200/80 text-slate-900 font-semibold'
+                      : 'text-slate-700 hover:bg-slate-100'
                   }`}
                 >
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-slate-900 truncate">
-                      #{doc.no} · {getPartyName(doc)}
-                    </div>
-                    <div className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
-                      {doc.date} · {doc.status === 'posted' ? t.statusPosted : t.statusDraft}
-                    </div>
-                  </div>
-                  <div className="text-xs font-mono tabular-nums font-semibold text-slate-900 shrink-0">
-                    {formatCurrency(doc.netAmount, sym)}
-                  </div>
+                  <span className="truncate">
+                    <span className="font-mono tabular-nums me-2">{doc.no}</span>
+                    <span>{getPartyName(doc)}</span>
+                  </span>
+                  <span className="text-xs font-mono tabular-nums text-slate-500 shrink-0">
+                    {selected ? '—' : ''}
+                  </span>
                 </button>
               );
             })
@@ -429,159 +429,164 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
         }
       >
         {!activeDoc && !isNew ? (
-          <div className="py-12 text-center space-y-3">
+          <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
             <p className="text-sm text-slate-500">{t.noRecords}</p>
             <button
               type="button"
               onClick={handleNew}
-              className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg"
+              className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-lg"
             >
               {t.newBtn}
             </button>
           </div>
         ) : (
           <>
-            {/* Header Data Fields */}
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  {lang === 'ar' ? 'رقم الفاتورة (تلقائي)' : 'Document No. (Auto)'}
-                </label>
-                <input
-                  type="text"
-                  disabled
-                  value={isNew ? (lang === 'ar' ? 'تلقائي عند الحفظ' : 'Auto') : `#${activeDoc?.no ?? ''}`}
-                  className="w-full px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-lg text-slate-700"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">{t.date}</label>
-                <input
-                  type="date"
-                  disabled={!isEditing}
-                  value={isEditing ? date : activeDoc?.date ?? ''}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg disabled:bg-slate-50"
-                />
-              </div>
-
-              {isReturn && (
+            {/* Card 1: Header Data Fields */}
+            <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+              <h3 className="text-sm font-bold text-slate-900">
+                {lang === 'ar' ? 'بيانات الفاتورة المحددة' : 'Selected Document Details'}
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">
-                    {t.referenceInvoice} *
+                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                    {lang === 'ar' ? 'رقم الفاتورة (تلقائي)' : 'Document No. (Auto)'}
+                  </label>
+                  <input
+                    type="text"
+                    disabled
+                    value={isNew ? (lang === 'ar' ? 'تلقائي عند الحفظ' : 'Auto') : `#${activeDoc?.no ?? ''}`}
+                    className="w-full px-3 py-2 text-sm font-mono bg-slate-100 border border-slate-200 rounded-lg text-slate-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1.5">{t.date}</label>
+                  <input
+                    type="date"
+                    disabled={!isEditing}
+                    value={isEditing ? date : activeDoc?.date ?? ''}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+
+                {isReturn && (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      {t.referenceInvoice} *
+                    </label>
+                    <select
+                      disabled={!isEditing}
+                      value={
+                        isEditing
+                          ? refInvoiceId
+                          : activeDoc && 'saleId' in activeDoc
+                            ? activeDoc.saleId
+                            : activeDoc && 'purchaseId' in activeDoc
+                              ? activeDoc.purchaseId
+                              : ''
+                      }
+                      onChange={(e) => handleReferenceChange(e.target.value ? Number(e.target.value) : '')}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+                    >
+                      <option value="">{lang === 'ar' ? '-- اختر الفاتورة المرجعية --' : '-- Select Reference --'}</option>
+                      {(isSalesSide ? db.salesInvoices : db.purchaseInvoices)
+                        .filter((i) => i.status === 'posted')
+                        .map((inv) => (
+                          <option key={inv.id} value={inv.id}>
+                            #{inv.no} ({inv.date}) - {formatCurrency(inv.netAmount)}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                    {isSalesSide ? t.customer : t.supplier}
                   </label>
                   <select
                     disabled={!isEditing}
                     value={
                       isEditing
-                        ? refInvoiceId
-                        : activeDoc && 'saleId' in activeDoc
-                          ? activeDoc.saleId
-                          : activeDoc && 'purchaseId' in activeDoc
-                            ? activeDoc.purchaseId
-                            : ''
+                        ? partyId
+                        : activeDoc
+                          ? ('customerId' in activeDoc ? activeDoc.customerId ?? '' : activeDoc.supplierId ?? '')
+                          : ''
                     }
-                    onChange={(e) => handleReferenceChange(e.target.value ? Number(e.target.value) : '')}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
+                    onChange={(e) => setPartyId(e.target.value ? Number(e.target.value) : '')}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
                   >
-                    <option value="">{lang === 'ar' ? '-- اختر الفاتورة المرجعية --' : '-- Select Reference --'}</option>
-                    {(isSalesSide ? db.salesInvoices : db.purchaseInvoices)
-                      .filter((i) => i.status === 'posted')
-                      .map((inv) => (
-                        <option key={inv.id} value={inv.id}>
-                          #{inv.no} ({inv.date}) - {formatCurrency(inv.netAmount)}
-                        </option>
-                      ))}
+                    <option value="">{isSalesSide ? (lang === 'ar' ? 'عميل نقدي عام' : 'Walk-in Customer') : (lang === 'ar' ? 'مورد نقدي' : 'Cash Supplier')}</option>
+                    {(isSalesSide ? db.customers : db.suppliers).map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
                   </select>
                 </div>
-              )}
 
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  {isSalesSide ? t.customer : t.supplier}
-                </label>
-                <select
-                  disabled={!isEditing}
-                  value={
-                    isEditing
-                      ? partyId
-                      : activeDoc
-                        ? ('customerId' in activeDoc ? activeDoc.customerId ?? '' : activeDoc.supplierId ?? '')
-                        : ''
-                  }
-                  onChange={(e) => setPartyId(e.target.value ? Number(e.target.value) : '')}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-                >
-                  <option value="">{isSalesSide ? (lang === 'ar' ? 'عميل نقدي عام' : 'Walk-in Customer') : (lang === 'ar' ? 'مورد نقدي' : 'Cash Supplier')}</option>
-                  {(isSalesSide ? db.customers : db.suppliers).map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1.5">{t.paymentType}</label>
+                  <select
+                    disabled={!isEditing}
+                    value={isEditing ? paymentType : activeDoc?.paymentType ?? 'cash'}
+                    onChange={(e) => setPaymentType(e.target.value as PaymentMethod)}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+                  >
+                    <option value="cash">{t.paymentCash}</option>
+                    <option value="credit">{t.paymentCredit}</option>
+                    <option value="transfer">{t.paymentTransfer}</option>
+                  </select>
+                </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">{t.paymentType}</label>
-                <select
-                  disabled={!isEditing}
-                  value={isEditing ? paymentType : activeDoc?.paymentType ?? 'cash'}
-                  onChange={(e) => setPaymentType(e.target.value as PaymentMethod)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-                >
-                  <option value="cash">{t.paymentCash}</option>
-                  <option value="credit">{t.paymentCredit}</option>
-                  <option value="transfer">{t.paymentTransfer}</option>
-                </select>
-              </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1.5">{t.warehouse}</label>
+                  <select
+                    disabled={!isEditing}
+                    value={isEditing ? warehouseId : activeDoc?.warehouseId ?? 1}
+                    onChange={(e) => setWarehouseId(Number(e.target.value))}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+                  >
+                    {db.warehouses.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">{t.warehouse}</label>
-                <select
-                  disabled={!isEditing}
-                  value={isEditing ? warehouseId : activeDoc?.warehouseId ?? 1}
-                  onChange={(e) => setWarehouseId(Number(e.target.value))}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-                >
-                  {db.warehouses.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1.5">{t.currency}</label>
+                  <select
+                    disabled={!isEditing}
+                    value={isEditing ? currencyId : activeDoc?.currencyId ?? 1}
+                    onChange={(e) => setCurrencyId(Number(e.target.value))}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+                  >
+                    {db.currencies.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} ({c.symbol})
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">{t.currency}</label>
-                <select
-                  disabled={!isEditing}
-                  value={isEditing ? currencyId : activeDoc?.currencyId ?? 1}
-                  onChange={(e) => setCurrencyId(Number(e.target.value))}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-                >
-                  {db.currencies.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.symbol})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="md:col-span-2">
-                <label className="block text-xs font-medium text-slate-600 mb-1">{t.notes}</label>
-                <textarea
-                  rows={2}
-                  disabled={!isEditing}
-                  value={isEditing ? note : activeDoc?.note ?? ''}
-                  onChange={(e) => setNote(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-                />
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-medium text-slate-600 mb-1.5">{t.notes}</label>
+                  <textarea
+                    rows={2}
+                    disabled={!isEditing}
+                    value={isEditing ? note : activeDoc?.note ?? ''}
+                    onChange={(e) => setNote(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+                  />
+                </div>
               </div>
             </div>
 
-            {/* Sub Table: Line Items */}
-            <div className="pt-4 border-t border-slate-200 space-y-3">
+            {/* Card 2: Line Items */}
+            <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-slate-900">
                   {lang === 'ar' ? 'جدول تفاصيل الأصناف' : 'Line Items'}
@@ -590,7 +595,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setItemsDraft([...itemsDraft, createDefaultLine()])}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-teal-700 bg-teal-50 hover:bg-teal-100 rounded-lg"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{t.addRowBtn}</span>
@@ -600,14 +605,14 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 
               <div className="border border-slate-200 rounded-lg overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500">
+                  <thead className="bg-slate-200/75 border-b border-slate-200 text-xs text-slate-700">
                     <tr>
-                      <th className="text-start py-2.5 px-3 font-semibold">{t.product}</th>
-                      <th className="text-start py-2.5 px-3 font-semibold">{t.unit}</th>
-                      <th className="text-end py-2.5 px-3 font-semibold">{t.quantity}</th>
-                      <th className="text-end py-2.5 px-3 font-semibold">{t.price}</th>
-                      <th className="text-end py-2.5 px-3 font-semibold">{t.discount}</th>
-                      <th className="text-end py-2.5 px-3 font-semibold">{t.total}</th>
+                      <th className="text-start py-2.5 px-3 font-bold">{t.product}</th>
+                      <th className="text-start py-2.5 px-3 font-bold">{t.unit}</th>
+                      <th className="text-end py-2.5 px-3 font-bold">{t.quantity}</th>
+                      <th className="text-end py-2.5 px-3 font-bold">{t.price}</th>
+                      <th className="text-end py-2.5 px-3 font-bold">{t.discount}</th>
+                      <th className="text-end py-2.5 px-3 font-bold">{t.total}</th>
                       {isEditing && <th className="py-2.5 px-3" />}
                     </tr>
                   </thead>
@@ -619,8 +624,8 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                       const lineTotal = computed.lineTotals[idx] ?? 0;
 
                       return (
-                        <tr key={idx}>
-                          <td className="py-2 px-3">
+                        <tr key={idx} className="odd:bg-white even:bg-slate-100/70">
+                          <td className="py-2.5 px-3">
                             {isEditing ? (
                               <select
                                 value={row.productId}
@@ -637,7 +642,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                                   };
                                   setItemsDraft(copy);
                                 }}
-                                className="w-full min-w-[160px] px-2 py-1.5 text-xs border border-slate-200 rounded"
+                                className="w-full min-w-[160px] px-2 py-1.5 text-xs border border-slate-200 rounded bg-white"
                               >
                                 {db.products.map((p) => (
                                   <option key={p.id} value={p.id}>
@@ -649,7 +654,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                               <span className="font-medium text-slate-900">{prod?.name ?? '-'}</span>
                             )}
                           </td>
-                          <td className="py-2 px-3">
+                          <td className="py-2.5 px-3">
                             {isEditing ? (
                               <select
                                 value={row.productUnitId}
@@ -665,7 +670,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                                   };
                                   setItemsDraft(copy);
                                 }}
-                                className="px-2 py-1.5 text-xs border border-slate-200 rounded"
+                                className="px-2 py-1.5 text-xs border border-slate-200 rounded bg-white"
                               >
                                 {availUnits.map((pu) => {
                                   const uName = db.units.find((un) => un.id === pu.unitId)?.name ?? '';
@@ -680,7 +685,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                               <span className="text-xs text-slate-600">{unitObj?.name ?? '-'}</span>
                             )}
                           </td>
-                          <td className="py-2 px-3 text-end font-mono tabular-nums">
+                          <td className="py-2.5 px-3 text-end font-mono tabular-nums">
                             {isEditing ? (
                               <input
                                 type="number"
@@ -692,13 +697,13 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                                   copy[idx] = { ...copy[idx], quantity: Number(e.target.value) };
                                   setItemsDraft(copy);
                                 }}
-                                className="w-20 px-2 py-1 text-xs text-end font-mono border border-slate-200 rounded"
+                                className="w-20 px-2 py-1 text-xs text-end font-mono border border-slate-200 rounded bg-white"
                               />
                             ) : (
                               formatNumber(row.quantity, 2)
                             )}
                           </td>
-                          <td className="py-2 px-3 text-end font-mono tabular-nums">
+                          <td className="py-2.5 px-3 text-end font-mono tabular-nums">
                             {isEditing ? (
                               <input
                                 type="number"
@@ -710,13 +715,13 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                                   copy[idx] = { ...copy[idx], price: Number(e.target.value) };
                                   setItemsDraft(copy);
                                 }}
-                                className="w-24 px-2 py-1 text-xs text-end font-mono border border-slate-200 rounded"
+                                className="w-24 px-2 py-1 text-xs text-end font-mono border border-slate-200 rounded bg-white"
                               />
                             ) : (
                               formatCurrency(row.price, sym)
                             )}
                           </td>
-                          <td className="py-2 px-3 text-end font-mono tabular-nums">
+                          <td className="py-2.5 px-3 text-end font-mono tabular-nums">
                             {isEditing ? (
                               <input
                                 type="number"
@@ -728,17 +733,17 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                                   copy[idx] = { ...copy[idx], discount: Number(e.target.value) };
                                   setItemsDraft(copy);
                                 }}
-                                className="w-20 px-2 py-1 text-xs text-end font-mono border border-slate-200 rounded"
+                                className="w-20 px-2 py-1 text-xs text-end font-mono border border-slate-200 rounded bg-white"
                               />
                             ) : (
                               formatCurrency(row.discount, sym)
                             )}
                           </td>
-                          <td className="py-2 px-3 text-end font-mono tabular-nums font-semibold text-slate-900">
+                          <td className="py-2.5 px-3 text-end font-mono tabular-nums font-semibold text-slate-900">
                             {formatCurrency(lineTotal, sym)}
                           </td>
                           {isEditing && (
-                            <td className="py-2 px-3 text-center">
+                            <td className="py-2.5 px-3 text-center">
                               {itemsDraft.length > 1 && (
                                 <button
                                   type="button"
@@ -783,25 +788,25 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 
             {/* Linked Journal Entry when Posted */}
             {linkedJournal && (
-              <div className="pt-4 border-t border-slate-200 space-y-2">
+              <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
                 <h3 className="text-sm font-bold text-slate-900">
                   {lang === 'ar' ? `القيد المحاسبي المرحل (#${linkedJournal.no})` : `Posted Journal Entry (#${linkedJournal.no})`}
                 </h3>
                 <div className="border border-slate-200 rounded-lg overflow-x-auto">
                   <table className="w-full text-xs">
-                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
+                    <thead className="bg-slate-200/75 border-b border-slate-200 text-slate-700">
                       <tr>
-                        <th className="text-start py-2 px-3 font-semibold">{lang === 'ar' ? 'الحساب' : 'Account'}</th>
-                        <th className="text-end py-2 px-3 font-semibold">{t.debit}</th>
-                        <th className="text-end py-2 px-3 font-semibold">{t.credit}</th>
-                        <th className="text-start py-2 px-3 font-semibold">{lang === 'ar' ? 'البيان' : 'Note'}</th>
+                        <th className="text-start py-2 px-3 font-bold">{lang === 'ar' ? 'الحساب' : 'Account'}</th>
+                        <th className="text-end py-2 px-3 font-bold">{t.debit}</th>
+                        <th className="text-end py-2 px-3 font-bold">{t.credit}</th>
+                        <th className="text-start py-2 px-3 font-bold">{lang === 'ar' ? 'البيان' : 'Note'}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {linkedJournal.lines.map((line) => {
                         const acc = db.accounts.find((a) => a.id === line.accountId);
                         return (
-                          <tr key={line.id}>
+                          <tr key={line.id} className="odd:bg-white even:bg-slate-100/70">
                             <td className="py-2 px-3 font-medium text-slate-900">
                               <span className="font-mono text-slate-500 me-1.5">{acc?.code}</span>
                               {lang === 'ar' ? acc?.name : acc?.nameEn}

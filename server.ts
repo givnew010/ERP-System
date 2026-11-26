@@ -375,6 +375,7 @@ async function startServer() {
     };
     if (!body.name?.trim()) return res.status(400).json({ error: 'اسم المنتج مطلوب' });
 
+    if (body.no !== undefined && Number(body.no) > 0) product.no = Number(body.no);
     product.name = body.name.trim();
     product.barcode = body.barcode ?? product.barcode;
     product.categoryId = Number(body.categoryId) || product.categoryId;

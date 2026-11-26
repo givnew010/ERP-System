@@ -490,7 +490,7 @@
         }
       ],
       "createdAt": "2026-11-26T09:00:00.000Z",
-      "postedAt": "2026-11-26T20:05:10.164Z"
+      "postedAt": "2026-11-26T22:17:59.729Z"
     },
     {
       "id": 2,
@@ -566,7 +566,7 @@
         }
       ],
       "createdAt": "2026-11-26T09:00:00.000Z",
-      "postedAt": "2026-11-26T20:05:10.163Z"
+      "postedAt": "2026-11-26T22:17:59.728Z"
     }
   ],
   "purchaseReturns": [],
@@ -1010,7 +1010,7 @@
       "branchId": 1,
       "userId": 1,
       "status": "posted",
-      "postedAt": "2026-11-26T20:05:10.164Z",
+      "postedAt": "2026-11-26T22:17:59.729Z",
       "lines": [
         {
           "accountId": 4,
@@ -1075,7 +1075,7 @@
       "branchId": 1,
       "userId": 1,
       "status": "posted",
-      "postedAt": "2026-11-26T20:05:10.163Z",
+      "postedAt": "2026-11-26T22:17:59.728Z",
       "lines": [
         {
           "accountId": 5,
@@ -1120,7 +1120,7 @@
       "branchId": 1,
       "userId": 1,
       "status": "posted",
-      "postedAt": "2026-11-26T20:05:10.162Z",
+      "postedAt": "2026-11-26T22:17:59.727Z",
       "lines": [
         {
           "accountId": 2,
@@ -1181,7 +1181,7 @@
       "recordId": 1,
       "summary": "ترحيل فاتورة مبيعات #1001 بمبلغ 3565",
       "userId": 1,
-      "createdAt": "2026-11-26T20:05:10.164Z"
+      "createdAt": "2026-11-26T22:17:59.729Z"
     },
     {
       "id": 1,
@@ -1190,7 +1190,7 @@
       "recordId": 1,
       "summary": "ترحيل فاتورة مشتريات #3001 بمبلغ 5290",
       "userId": 1,
-      "createdAt": "2026-11-26T20:05:10.163Z"
+      "createdAt": "2026-11-26T22:17:59.728Z"
     }
   ],
   "sequences": {
