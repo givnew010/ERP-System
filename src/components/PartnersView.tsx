@@ -221,6 +221,7 @@ export const PartnersView: React.FC<PartnersViewProps> = ({
         onPrev={() => currentIdx > 0 && handleSelect(filtered[currentIdx - 1])}
         onNext={() => currentIdx < filtered.length - 1 && handleSelect(filtered[currentIdx + 1])}
         currentIndex={currentIdx}
+        selectedKey={activeRecord?.id ?? null}
         listCount={filtered.length}
         hasSelection={Boolean(activeRecord)}
         isEditing={isEditing}

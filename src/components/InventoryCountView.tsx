@@ -148,6 +148,7 @@ export const InventoryCountView: React.FC<InventoryCountViewProps> = ({
       onPrev={() => currentIdx > 0 && setSelectedId(filtered[currentIdx - 1].id)}
       onNext={() => currentIdx < filtered.length - 1 && setSelectedId(filtered[currentIdx + 1].id)}
       currentIndex={currentIdx}
+      selectedKey={activeAdj?.id ?? null}
       listCount={filtered.length}
       hasSelection={Boolean(activeAdj)}
       isEditing={isEditing}

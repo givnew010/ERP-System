@@ -80,7 +80,7 @@ export interface User {
   username: string;
   name: string;
   email: string;
-  password: string;
+  hasPassword?: boolean;
   role: string;
   branchId: number | null;
   avatarUrl?: string;

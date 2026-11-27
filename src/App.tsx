@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { DatabaseState, Language, User } from './types/erp';
-import { apiRequest } from './lib/api';
+import { apiRequest, setAuthToken, setUnauthorizedHandler } from './lib/api';
 import { Sidebar, type PageId } from './components/Sidebar';
 import { TopHeader } from './components/TopHeader';
 import { DashboardView } from './components/DashboardView';
@@ -16,14 +16,15 @@ import { LoginScreen } from './components/LoginScreen';
 
 export default function App() {
   const [db, setDb] = useState<DatabaseState | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [needsAdminSetup, setNeedsAdminSetup] = useState(false);
+  const [loadingWorkspace, setLoadingWorkspace] = useState(false);
   const [error, setError] = useState('');
   const [lang, setLang] = useState<Language>('ar');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activePage, setActivePage] = useState<PageId>('dashboard');
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [loggedOut, setLoggedOut] = useState(false);
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
   useEffect(() => {
@@ -31,24 +32,39 @@ export default function App() {
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   }, [lang]);
 
-  useEffect(() => {
-    let active = true;
-    apiRequest<DatabaseState>('/api/bootstrap')
-      .then((data) => {
-        if (!active) return;
-        setDb(data);
-        setCurrentUser(data.users[0] ?? null);
-        setLoading(false);
-      })
-      .catch((err: Error) => {
-        if (!active) return;
-        setError(err.message);
-        setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+  const clearSessionState = useCallback(() => {
+    setAuthToken(null);
+    setCurrentUser(null);
+    setDb(null);
+    setActivePage('dashboard');
   }, []);
+
+  const refreshAuthStatus = useCallback(async () => {
+    setAuthChecking(true);
+    setError('');
+    try {
+      const status = await apiRequest<{ needsAdminSetup: boolean }>('/api/auth/status');
+      setNeedsAdminSetup(Boolean(status.needsAdminSetup));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setAuthChecking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      clearSessionState();
+      void refreshAuthStatus();
+    });
+    return () => {
+      setUnauthorizedHandler(null);
+    };
+  }, [clearSessionState, refreshAuthStatus]);
+
+  useEffect(() => {
+    void refreshAuthStatus();
+  }, [refreshAuthStatus]);
 
   const notify = (msg: string, type: 'success' | 'error' = 'success') => {
     setToast({ msg, type });
@@ -57,7 +73,36 @@ export default function App() {
     }, 4000);
   };
 
-  if (loading) {
+  const handleLoginSuccess = async ({ token, user }: { token: string; user: User }) => {
+    setAuthToken(token);
+    setCurrentUser(user);
+    setNeedsAdminSetup(false);
+    setError('');
+    setLoadingWorkspace(true);
+    try {
+      const data = await apiRequest<DatabaseState>('/api/bootstrap');
+      setDb(data);
+      setActivePage('dashboard');
+    } catch (err) {
+      clearSessionState();
+      setError((err as Error).message);
+    } finally {
+      setLoadingWorkspace(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await apiRequest('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Ignore network/401 errors during logout cleanup
+    } finally {
+      clearSessionState();
+      await refreshAuthStatus();
+    }
+  };
+
+  if (authChecking || loadingWorkspace) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="w-full max-w-md space-y-3">
@@ -68,32 +113,30 @@ export default function App() {
     );
   }
 
-  if (error || !db) {
+  if (error) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="bg-white border border-rose-200 rounded-xl p-6 max-w-md text-center space-y-3">
-          <p className="text-sm font-semibold text-rose-700">{error || 'تعذر تحميل بيانات النظام'}</p>
+          <p className="text-sm font-semibold text-rose-700">{error}</p>
           <button
             type="button"
-            onClick={() => window.location.reload()}
+            onClick={() => void refreshAuthStatus()}
             className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg"
           >
-            إعادة المحاولة
+            {lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}
           </button>
         </div>
       </div>
     );
   }
 
-  if (loggedOut || !currentUser) {
+  if (!currentUser || !db) {
     return (
       <LoginScreen
         lang={lang}
-        onLoginSuccess={(user) => {
-          setCurrentUser(user);
-          setLoggedOut(false);
-          setActivePage('dashboard');
-        }}
+        needsAdminSetup={needsAdminSetup}
+        onToggleLang={() => setLang((prev) => (prev === 'ar' ? 'en' : 'ar'))}
+        onLoginSuccess={(payload) => void handleLoginSuccess(payload)}
       />
     );
   }
@@ -275,7 +318,7 @@ export default function App() {
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
         user={currentUser}
-        onLogout={() => setLoggedOut(true)}
+        onLogout={() => void handleLogout()}
         lang={lang}
       />
 

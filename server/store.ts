@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { DatabaseState } from '../src/types/erp';
 import { createSeedDatabase } from '../src/lib/seedData';
+import { stripLegacyUserPasswords, type ServerUser } from './auth';
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
 const DB_FILE = path.join(DATA_DIR, 'erp-db.json');
@@ -16,7 +17,13 @@ export function loadDb(): DatabaseState {
   if (fs.existsSync(DB_FILE)) {
     try {
       const raw = fs.readFileSync(DB_FILE, 'utf-8');
-      memoryDb = JSON.parse(raw) as DatabaseState;
+      const parsed = JSON.parse(raw) as DatabaseState;
+      const hadPlaintext = (parsed.users as ServerUser[]).some((u) => 'password' in u && u.password !== undefined);
+      parsed.users = stripLegacyUserPasswords(parsed.users as ServerUser[]);
+      memoryDb = parsed;
+      if (hadPlaintext) {
+        saveDb(memoryDb);
+      }
       return memoryDb;
     } catch {
       // Fallback to fresh seed if file is corrupted
@@ -38,7 +45,16 @@ export function saveDb(db: DatabaseState): void {
 }
 
 export function resetDb(): DatabaseState {
+  const existingUsers = (loadDb().users as ServerUser[]) ?? [];
   const fresh = createSeedDatabase();
+  // Preserve claimed credential hashes across demo data resets so active sessions remain valid
+  fresh.users = (fresh.users as ServerUser[]).map((seedUser) => {
+    const prev = existingUsers.find((u) => u.username.toLowerCase() === seedUser.username.toLowerCase());
+    if (prev?.passwordHash) {
+      return { ...seedUser, passwordHash: prev.passwordHash, hasPassword: true };
+    }
+    return seedUser;
+  });
   saveDb(fresh);
   return fresh;
 }

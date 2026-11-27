@@ -360,6 +360,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
         onPrev={() => currentIdx > 0 && handleSelect(filtered[currentIdx - 1])}
         onNext={() => currentIdx < filtered.length - 1 && handleSelect(filtered[currentIdx + 1])}
         currentIndex={currentIdx}
+        selectedKey={activeDoc?.id ?? null}
         listCount={filtered.length}
         hasSelection={Boolean(activeDoc)}
         isEditing={isEditing}

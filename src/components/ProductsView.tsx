@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { DatabaseState, Language, Product, ProductUnit } from '../types/erp';
 import { ImportModal } from './ImportModal';
+import { DataSectionSkeleton, useRecordTransitionLoading } from './DataSectionSkeleton';
 import { getText } from '../lib/i18n';
 import { getProductTotalStock } from '../lib/accountingEngine';
 import { apiRequest, formatNumber } from '../lib/api';
@@ -77,6 +78,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   );
 
   const currentIdx = activeProduct ? filtered.findIndex((p) => p.id === activeProduct.id) : -1;
+  const isLoadingRecord = useRecordTransitionLoading(activeProduct?.id ?? null, isEditing, isNew);
 
   const loadProductIntoForm = (p: Product) => {
     setNo(p.no);
@@ -398,7 +400,9 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
           </div>
 
           {/* ب) Data Section (قسم البيانات) */}
-          {!activeProduct && !isNew ? (
+          {isLoadingRecord ? (
+            <DataSectionSkeleton lang={lang} />
+          ) : !activeProduct && !isNew ? (
             <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
               <p className="text-sm text-slate-500">{t.noRecords}</p>
               <button

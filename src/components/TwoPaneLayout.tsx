@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { Language } from '../types/erp';
 import { getText } from '../lib/i18n';
+import { DataSectionSkeleton, useRecordTransitionLoading } from './DataSectionSkeleton';
 
 export interface ListFilterOption {
   value: string;
@@ -32,6 +33,7 @@ interface TwoPaneLayoutProps {
   onPrev: () => void;
   onNext: () => void;
   currentIndex?: number;
+  selectedKey?: string | number | null;
   listCount: number;
   listContent: React.ReactNode;
   // Control Section (Operations top buttons)
@@ -69,6 +71,7 @@ export const TwoPaneLayout: React.FC<TwoPaneLayoutProps> = ({
   onPrev,
   onNext,
   currentIndex = 0,
+  selectedKey,
   listCount,
   listContent,
   isEditing,
@@ -92,6 +95,7 @@ export const TwoPaneLayout: React.FC<TwoPaneLayoutProps> = ({
   children,
 }) => {
   const t = getText(lang);
+  const isLoadingRecord = useRecordTransitionLoading(selectedKey, isEditing, isNew);
 
   return (
     <div className="flex flex-col sm:flex-row h-full min-h-0 w-full">
@@ -262,7 +266,9 @@ export const TwoPaneLayout: React.FC<TwoPaneLayoutProps> = ({
         </div>
 
         {/* ب) Data Section (قسم البيانات) */}
-        <div className="space-y-4">{children}</div>
+        <div className="space-y-4">
+          {isLoadingRecord ? <DataSectionSkeleton lang={lang} /> : children}
+        </div>
       </section>
     </div>
   );

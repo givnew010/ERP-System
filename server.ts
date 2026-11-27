@@ -16,6 +16,22 @@ import {
   recordAudit,
   roundMoney,
 } from './src/lib/accountingEngine';
+import {
+  findPrimaryAdmin,
+  getEnvAdminPassword,
+  hashPassword,
+  isEnvAdminConfigured,
+  LoginRateLimiter,
+  needsFirstRunAdminSetup,
+  sanitizeDatabaseState,
+  sanitizeUser,
+  signAuthToken,
+  verifyAuthToken,
+  verifyConstantTimeText,
+  verifyPassword,
+  type AuthTokenPayload,
+  type ServerUser,
+} from './server/auth';
 import { loadDb, resetDb, saveDb } from './server/store';
 import type {
   Account,
@@ -39,38 +55,172 @@ import type {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = 3000;
 
+interface AuthenticatedRequest extends express.Request {
+  authUser?: ServerUser;
+  authPayload?: AuthTokenPayload;
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '5mb' }));
 
-  // Bootstrap full state
-  app.get('/api/bootstrap', (_req, res) => {
+  const revokedTokens = new Set<string>();
+  const loginLimiter = new LoginRateLimiter(5, 5 * 60 * 1000, 60 * 1000);
+
+  // Ensure no API response ever leaks password hashes or legacy password fields
+  app.use('/api', (_req, res, next) => {
+    const originalJson = res.json.bind(res);
+    res.json = ((body: unknown) => {
+      if (body && typeof body === 'object') {
+        const record = body as Record<string, unknown>;
+        if ('db' in record && record.db && typeof record.db === 'object') {
+          record.db = sanitizeDatabaseState(record.db as ReturnType<typeof loadDb>);
+        }
+        if ('users' in record && Array.isArray(record.users)) {
+          record.users = (record.users as ServerUser[]).map(sanitizeUser);
+        }
+      }
+      return originalJson(body);
+    }) as typeof res.json;
+    next();
+  });
+
+  // Public Auth Endpoints
+  app.get('/api/auth/status', (_req, res) => {
     const db = loadDb();
-    res.json(db);
+    return res.json({
+      needsAdminSetup: needsFirstRunAdminSetup(db.users as ServerUser[]),
+      envOverrideActive: isEnvAdminConfigured(),
+    });
   });
 
-  app.post('/api/reset-demo', (_req, res) => {
-    const db = resetDb();
-    res.json(db);
+  app.post('/api/auth/setup-admin', (req, res) => {
+    const db = loadDb();
+    const users = db.users as ServerUser[];
+    if (!needsFirstRunAdminSetup(users)) {
+      return res.status(409).json({ error: 'تم إعداد حساب مدير النظام مسبقاً' });
+    }
+    const { password } = req.body as { password?: string };
+    const cleanPassword = typeof password === 'string' ? password : '';
+    if (cleanPassword.length < 6) {
+      return res.status(400).json({ error: 'كلمة المرور يجب أن لا تقل عن 6 أحرف' });
+    }
+    const admin = findPrimaryAdmin(users);
+    if (!admin) {
+      return res.status(404).json({ error: 'حساب مدير النظام غير موجود' });
+    }
+    admin.passwordHash = hashPassword(cleanPassword);
+    admin.hasPassword = true;
+    delete admin.password;
+    recordAudit(db, 'User', 'UPDATE', `تعيين كلمة مرور مدير النظام: ${admin.username}`, admin.id, admin.id);
+    saveDb(db);
+
+    const token = signAuthToken(admin);
+    return res.json({ token, user: sanitizeUser(admin) });
   });
 
-  // Auth
   app.post('/api/auth/login', (req, res) => {
     const db = loadDb();
+    const users = db.users as ServerUser[];
     const { username, password } = req.body as { username?: string; password?: string };
-    const user = db.users.find(
-      (u) =>
-        (u.username.toLowerCase() === String(username ?? '').toLowerCase() ||
-          u.email.toLowerCase() === String(username ?? '').toLowerCase()) &&
-        u.password === String(password ?? ''),
+    const identifier = String(username ?? '').trim().toLowerCase();
+    const candidatePassword = typeof password === 'string' ? password : '';
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const rateKey = `${clientIp}:${identifier || 'empty'}`;
+
+    const rateCheck = loginLimiter.check(rateKey);
+    if (!rateCheck.allowed) {
+      return res.status(429).json({
+        error: `تم تجاوز عدد محاولات الدخول المسموحة. يرجى المحاولة بعد ${rateCheck.retryAfterSeconds} ثانية`,
+      });
+    }
+
+    if (!identifier || !candidatePassword) {
+      return res.status(400).json({ error: 'يرجى إدخال اسم المستخدم وكلمة المرور' });
+    }
+
+    if (needsFirstRunAdminSetup(users) && (identifier === 'admin' || identifier === 'admin@mizanpro.sa')) {
+      return res.status(403).json({ error: 'يرجى إتمام إعداد كلمة مرور مدير النظام أولاً' });
+    }
+
+    const user = users.find(
+      (u) => u.username.toLowerCase() === identifier || u.email.toLowerCase() === identifier,
     );
-    if (!user) {
+
+    let passwordMatches = false;
+    if (user) {
+      const envAdminPass = getEnvAdminPassword();
+      const isPrimaryAdmin = user.username.toLowerCase() === 'admin';
+      if (isPrimaryAdmin && envAdminPass) {
+        passwordMatches = verifyConstantTimeText(candidatePassword, envAdminPass);
+      } else {
+        passwordMatches = verifyPassword(candidatePassword, user.passwordHash);
+      }
+    }
+
+    if (!user || !passwordMatches) {
+      loginLimiter.recordFailure(rateKey);
       return res.status(401).json({ error: 'اسم المستخدم أو كلمة المرور غير صحيحة' });
     }
     if (!user.isActive) {
       return res.status(403).json({ error: 'هذا الحساب موقوف حالياً' });
     }
-    return res.json({ user });
+
+    loginLimiter.recordSuccess(rateKey);
+    const token = signAuthToken(user);
+    return res.json({ token, user: sanitizeUser(user) });
+  });
+
+  // Require valid Bearer token on every remaining /api/* route
+  const requireAuth: express.RequestHandler = (req, res, next) => {
+    const authHeader = req.headers.authorization;
+    const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const payload = verifyAuthToken(token, { revokedJtis: revokedTokens });
+    if (!payload) {
+      return res.status(401).json({ error: 'انتهت الجلسة أو التوثيق غير صالح. يرجى تسجيل الدخول' });
+    }
+    const db = loadDb();
+    const user = (db.users as ServerUser[]).find((u) => u.id === payload.uid);
+    if (!user || !user.isActive) {
+      return res.status(401).json({ error: 'الحساب غير نشط أو غير موجود' });
+    }
+    (req as AuthenticatedRequest).authUser = user;
+    (req as AuthenticatedRequest).authPayload = payload;
+    return next();
+  };
+
+  const requireAdmin: express.RequestHandler = (req, res, next) => {
+    const authReq = req as AuthenticatedRequest;
+    if (!authReq.authUser || authReq.authUser.role !== 'مدير النظام') {
+      return res.status(403).json({ error: 'هذا الإجراء متاح لمدير النظام فقط' });
+    }
+    return next();
+  };
+
+  app.use('/api', requireAuth);
+
+  app.get('/api/auth/me', (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    return res.json({ user: sanitizeUser(authReq.authUser!) });
+  });
+
+  app.post('/api/auth/logout', (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    if (authReq.authPayload?.jti) {
+      revokedTokens.add(authReq.authPayload.jti);
+    }
+    return res.json({ ok: true });
+  });
+
+  // Bootstrap full state (sanitized)
+  app.get('/api/bootstrap', (_req, res) => {
+    const db = loadDb();
+    return res.json(sanitizeDatabaseState(db));
+  });
+
+  app.post('/api/reset-demo', requireAdmin, (_req, res) => {
+    const db = resetDb();
+    return res.json(sanitizeDatabaseState(db));
   });
 
   // Customers CRUD
@@ -982,56 +1132,84 @@ async function startServer() {
   });
 
   // Settings: Users, Currencies, Branches, Warehouses
-  app.post('/api/users', (req, res) => {
+  app.post('/api/users', requireAdmin, (req, res) => {
     const db = loadDb();
-    const body = req.body as Partial<User>;
+    const body = req.body as Partial<User> & { password?: string };
     if (!body.name?.trim() || !body.username?.trim() || !body.email?.trim()) {
       return res.status(400).json({ error: 'الاسم واسم المستخدم والبريد مطلوبة' });
     }
-    if (db.users.some((u) => u.username === body.username?.trim() || u.email === body.email?.trim())) {
+    const rawPassword = typeof body.password === 'string' ? body.password : '';
+    if (rawPassword.length < 6) {
+      return res.status(400).json({ error: 'كلمة المرور مطلوبة ويجب أن لا تقل عن 6 أحرف' });
+    }
+    const cleanUsername = body.username.trim();
+    const cleanEmail = body.email.trim();
+    if (
+      db.users.some(
+        (u) =>
+          u.username.toLowerCase() === cleanUsername.toLowerCase() ||
+          u.email.toLowerCase() === cleanEmail.toLowerCase(),
+      )
+    ) {
       return res.status(400).json({ error: 'اسم المستخدم أو البريد مسجل مسبقاً' });
     }
-    const user: User = {
+    const user: ServerUser = {
       id: nextSequence(db, 'user'),
       no: nextSequence(db, 'userNo'),
-      username: body.username.trim(),
+      username: cleanUsername,
       name: body.name.trim(),
-      email: body.email.trim(),
-      password: body.password?.trim() || '123',
+      email: cleanEmail,
+      passwordHash: hashPassword(rawPassword),
+      hasPassword: true,
       role: body.role?.trim() || 'محاسب مالي',
       branchId: body.branchId ?? 1,
       avatarUrl: db.users[0]?.avatarUrl,
       isActive: body.isActive ?? true,
       createdAt: new Date().toISOString(),
     };
-    db.users.unshift(user);
+    (db.users as ServerUser[]).unshift(user);
+    const actorId = (req as AuthenticatedRequest).authUser?.id ?? null;
+    recordAudit(db, 'User', 'CREATE', `إضافة مستخدم: ${user.username}`, actorId, user.id);
     saveDb(db);
-    return res.json({ user, db });
+    return res.json({ user: sanitizeUser(user), db });
   });
 
-  app.put('/api/users/:id', (req, res) => {
+  app.put('/api/users/:id', requireAdmin, (req, res) => {
     const db = loadDb();
     const id = Number(req.params.id);
-    const user = db.users.find((u) => u.id === id);
+    const user = (db.users as ServerUser[]).find((u) => u.id === id);
     if (!user) return res.status(404).json({ error: 'المستخدم غير موجود' });
-    const body = req.body as Partial<User>;
+    const body = req.body as Partial<User> & { password?: string };
     user.name = body.name?.trim() || user.name;
     user.username = body.username?.trim() || user.username;
     user.email = body.email?.trim() || user.email;
-    if (body.password?.trim()) user.password = body.password.trim();
+    if (typeof body.password === 'string' && body.password.length > 0) {
+      if (body.password.length < 6) {
+        return res.status(400).json({ error: 'كلمة المرور يجب أن لا تقل عن 6 أحرف' });
+      }
+      user.passwordHash = hashPassword(body.password);
+      user.hasPassword = true;
+    }
     user.role = body.role?.trim() || user.role;
     user.branchId = body.branchId ?? user.branchId;
     user.isActive = body.isActive ?? user.isActive;
+    const actorId = (req as AuthenticatedRequest).authUser?.id ?? null;
+    recordAudit(db, 'User', 'UPDATE', `تعديل مستخدم: ${user.username}`, actorId, user.id);
     saveDb(db);
-    return res.json({ user, db });
+    return res.json({ user: sanitizeUser(user), db });
   });
 
-  app.delete('/api/users/:id', (req, res) => {
+  app.delete('/api/users/:id', requireAdmin, (req, res) => {
     const db = loadDb();
     const id = Number(req.params.id);
+    const actorId = (req as AuthenticatedRequest).authUser?.id ?? null;
+    if (actorId === id) {
+      return res.status(400).json({ error: 'لا يمكن حذف المستخدم المسجل حالياً' });
+    }
     const check = canDeleteEntity(db, 'user', id);
     if (!check.allowed) return res.status(400).json({ error: check.reason });
     db.users = db.users.filter((u) => u.id !== id);
+    recordAudit(db, 'User', 'DELETE', `حذف مستخدم #${id}`, actorId, id);
     saveDb(db);
     return res.json({ db });
   });
@@ -1270,6 +1448,11 @@ async function startServer() {
     } catch (err) {
       return res.status(400).json({ error: (err as Error).message });
     }
+  });
+
+  // Catch unknown API routes before falling through to SPA index.html
+  app.all('/api/*', (_req, res) => {
+    return res.status(404).json({ error: 'نقطة النهاية غير موجودة' });
   });
 
   // Vite dev middleware or static dist serving

@@ -40,6 +40,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [field2, setField2] = useState('');
   const [field3, setField3] = useState('');
   const [field4, setField4] = useState('');
+  const [userPassword, setUserPassword] = useState('');
   const [rate, setRate] = useState(1);
   const [branchId, setBranchId] = useState<number>(db.branches[0]?.id ?? 1);
   const [isDefault, setIsDefault] = useState(false);
@@ -57,6 +58,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const loadRecord = (r: User | Currency | Branch | Warehouse) => {
     setName(r.name);
+    setUserPassword('');
     if (mode === 'users') {
       const u = r as User;
       setField2(u.username);
@@ -89,6 +91,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setField2('');
     setField3('');
     setField4(mode === 'users' ? 'محاسب مالي' : '');
+    setUserPassword('');
     setRate(1);
     setIsDefault(false);
     setBranchId(db.branches[0]?.id ?? 1);
@@ -100,7 +103,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     try {
       let payload: Record<string, unknown> = { name };
       if (mode === 'users') {
-        payload = { name, username: field2, email: field3, role: field4, branchId, password: '123' };
+        if (isNew && userPassword.length < 6) {
+          onNotify(
+            lang === 'ar' ? 'كلمة المرور مطلوبة (6 أحرف على الأقل)' : 'Password is required (min 6 characters)',
+            'error',
+          );
+          return;
+        }
+        payload = {
+          name,
+          username: field2,
+          email: field3,
+          role: field4,
+          branchId,
+          ...(userPassword ? { password: userPassword } : {}),
+        };
       } else if (mode === 'currencies') {
         payload = { name, code: field2, symbol: field3, exchangeRate: rate, isDefault };
       } else if (mode === 'branches') {
@@ -126,6 +143,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       }
       setIsNew(false);
       setIsEditing(false);
+      setUserPassword('');
     } catch (err) {
       onNotify((err as Error).message, 'error');
     }
@@ -184,6 +202,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         (setSelectedId(filtered[currentIdx + 1].id), loadRecord(filtered[currentIdx + 1]))
       }
       currentIndex={currentIdx}
+      selectedKey={active?.id ?? null}
       listCount={filtered.length}
       hasSelection={Boolean(active)}
       isEditing={isEditing}
@@ -288,22 +307,45 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {mode === 'users' && (
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                {lang === 'ar' ? 'الدور الوظيفي' : 'Role'}
-              </label>
-              <select
-                disabled={!isEditing}
-                value={isEditing ? field4 : (active as User)?.role ?? 'محاسب مالي'}
-                onChange={(e) => setField4(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
-              >
-                <option value="مدير النظام">{lang === 'ar' ? 'مدير النظام' : 'System Admin'}</option>
-                <option value="محاسب مالي">{lang === 'ar' ? 'محاسب مالي' : 'Accountant'}</option>
-                <option value="أمين مستودع">{lang === 'ar' ? 'أمين مستودع' : 'Warehouse Keeper'}</option>
-                <option value="مندوب مبيعات">{lang === 'ar' ? 'مندوب مبيعات' : 'Sales Rep'}</option>
-              </select>
-            </div>
+            <>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                  {lang === 'ar' ? 'الدور الوظيفي' : 'Role'}
+                </label>
+                <select
+                  disabled={!isEditing}
+                  value={isEditing ? field4 : (active as User)?.role ?? 'محاسب مالي'}
+                  onChange={(e) => setField4(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+                >
+                  <option value="مدير النظام">{lang === 'ar' ? 'مدير النظام' : 'System Admin'}</option>
+                  <option value="محاسب مالي">{lang === 'ar' ? 'محاسب مالي' : 'Accountant'}</option>
+                  <option value="أمين مستودع">{lang === 'ar' ? 'أمين مستودع' : 'Warehouse Keeper'}</option>
+                  <option value="مندوب مبيعات">{lang === 'ar' ? 'مندوب مبيعات' : 'Sales Rep'}</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                  {t.password} {isNew ? '*' : ''}
+                </label>
+                <input
+                  type="password"
+                  disabled={!isEditing}
+                  value={isEditing ? userPassword : ''}
+                  onChange={(e) => setUserPassword(e.target.value)}
+                  placeholder={
+                    isEditing
+                      ? isNew
+                        ? (lang === 'ar' ? '6 أحرف على الأقل' : 'Min 6 characters')
+                        : (lang === 'ar' ? 'اتركه فارغاً للإبقاء على الحالي' : 'Leave blank to keep current')
+                      : (active as User)?.hasPassword
+                        ? '••••••••'
+                        : (lang === 'ar' ? 'غير معيّنة' : 'Not set')
+                  }
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-600 focus:outline-none focus:border-blue-600"
+                />
+              </div>
+            </>
           )}
 
           {mode === 'currencies' && (

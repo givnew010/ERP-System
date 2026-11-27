@@ -129,6 +129,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
         onPrev={() => accIdx > 0 && setSelectedAccId(filteredAccounts[accIdx - 1].id)}
         onNext={() => accIdx < filteredAccounts.length - 1 && setSelectedAccId(filteredAccounts[accIdx + 1].id)}
         currentIndex={accIdx}
+        selectedKey={activeAccount?.id ?? null}
         listCount={filteredAccounts.length}
         hasSelection={Boolean(activeAccount)}
         isEditing={accNew}
@@ -327,6 +328,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
       onPrev={() => jIdx > 0 && setSelectedJournalId(filteredJournals[jIdx - 1].id)}
       onNext={() => jIdx < filteredJournals.length - 1 && setSelectedJournalId(filteredJournals[jIdx + 1].id)}
       currentIndex={jIdx}
+      selectedKey={activeJournal?.id ?? null}
       listCount={filteredJournals.length}
       hasSelection={Boolean(activeJournal)}
       isEditing={jNew}
